@@ -21,7 +21,7 @@
 
   "workbench.editor.showTabs": "multiple",
   "workbench.editor.wrapTabs": true,
-  "workbench.editor.tabSizing": "shrink",
+  "workbench.editor.tabSizing": "fit",
   "workbench.editor.tabActionCloseVisibility": true,
   "workbench.editor.tabActionReserveSpace": false,
   "workbench.editor.decorations.badges": false,

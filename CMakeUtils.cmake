@@ -2,32 +2,34 @@
 # https://github.com/yurablok/cmake-cpp-template
 #
 # History:
-# v0.19  2026-Sep-20    Added `sanitize` support (GCC, Clang, MSVC; but no ClangCL yet).
-#                       Added macOS `.app` bundle (Info.plist) generation in `add_metainfo`.
-# v0.18  2026-Jul-05    Added `get_target_cxx_standard` and expanded generating metainfo.
-# v0.17  2026-Jun-11    Added explicit `-gdwarf-4` for GCC [4.7, 5.0).
-#                       Fixed `dump_syms_and_strip` for libs.
-# v0.16  2026-Apr-13    Expanded generating metainfo.
-# v0.15  2025-Dec-08    Fixed preserving the "sccsid" section when using MSVC.
-# v0.14  2025-Nov-17    Added `get_target_output_name`.
-# v0.13  2025-Jul-07    Changed `breakpad_dump_and_strip` to `dump_syms_and_strip`.
-#                       Changed `copy_release_binary_to_workdir` to `copy_release_binary`.
-# v0.12  2025-May-23    Added `CMAKE_CXX_STANDARD_AVAILABLE`.
-# v0.11  2025-Apr-21    Added ' ' prefix into target names in `launch.vs.json`.
-# v0.10  2024-Dec-27    Added `add_metainfo`.
-#                       Added `copy_release_binary_to_workdir` instead of
-#                         `copy_release_app_to_workdir` & `copy_release_lib_to_workdir`.
-# v0.9   2024-Sep-23    Added `recursive` parameter to `fetch_git`.
-# v0.8   2024-May-01    Added flags `-fvisibility=hidden`, `MSVC_CPU_AUTO_LIMIT`.
-# v0.7   2023-Dec-27    Added `breakpad_dump_and_strip`.
-# v0.6   2023-May-22    Added `--filter=tree:0` and removed `--single-branch` in `fetch_git`.
-# v0.5   2023-Feb-22    Added `fetch_git`.
-# v0.4   2023-Feb-20    Added git commands.
-# v0.3   2023-Jan-24    Added `add_option`.
-# v0.2   2022-Dec-24    Added support for Windows ARM64.
-# v0.1   2022-Oct-18    First release.
+# v0.19.1   2026-Nov-26    Added `fileWriteChanges`.
+#                          Fixed `.clangd` compilation database path.
+# v0.19     2026-Sep-20    Added `sanitize` support (GCC, Clang, MSVC; but no ClangCL yet).
+#                          Added macOS `.app` bundle (Info.plist) generation in `add_metainfo`.
+# v0.18     2026-Jul-05    Added `get_target_cxx_standard` and expanded generating metainfo.
+# v0.17     2026-Jun-11    Added explicit `-gdwarf-4` for GCC [4.7, 5.0).
+#                          Fixed `dump_syms_and_strip` for libs.
+# v0.16     2026-Apr-13    Expanded generating metainfo.
+# v0.15     2025-Dec-08    Fixed preserving the "sccsid" section when using MSVC.
+# v0.14     2025-Nov-17    Added `get_target_output_name`.
+# v0.13     2025-Jul-07    Changed `breakpad_dump_and_strip` to `dump_syms_and_strip`.
+#                          Changed `copy_release_binary_to_workdir` to `copy_release_binary`.
+# v0.12     2025-May-23    Added `CMAKE_CXX_STANDARD_AVAILABLE`.
+# v0.11     2025-Apr-21    Added ' ' prefix into target names in `launch.vs.json`.
+# v0.10     2024-Dec-27    Added `add_metainfo`.
+#                          Added `copy_release_binary_to_workdir` instead of
+#                            `copy_release_app_to_workdir` & `copy_release_lib_to_workdir`.
+# v0.9      2024-Sep-23    Added `recursive` parameter to `fetch_git`.
+# v0.8      2024-May-01    Added flags `-fvisibility=hidden`, `MSVC_CPU_AUTO_LIMIT`.
+# v0.7      2023-Dec-27    Added `breakpad_dump_and_strip`.
+# v0.6      2023-May-22    Added `--filter=tree:0` and removed `--single-branch` in `fetch_git`.
+# v0.5      2023-Feb-22    Added `fetch_git`.
+# v0.4      2023-Feb-20    Added git commands.
+# v0.3      2023-Jan-24    Added `add_option`.
+# v0.2      2022-Dec-24    Added support for Windows ARM64.
+# v0.1      2022-Oct-18    First release.
 if("${RUN}" STREQUAL "")
-    message("----- CMakeUtils v0.19 -----")
+    message("----- CMakeUtils v0.19.1 -----")
 endif()
 
 # Include this file before the main `project(...)`
@@ -129,8 +131,12 @@ function(init_project)
 
     if("${CMAKE_SYSROOT}" STREQUAL "")
         #NOTE: clangd linter config
-        file(WRITE ".clangd" "CompileFlags:\n  CompilationDatabase: build/.cmake/${BUILD_FOLDER}\n")
-        set(CMAKE_EXPORT_COMPILE_COMMANDS ON PARENT_SCOPE)
+        if(CMAKE_GENERATOR MATCHES "Makefiles|Ninja")
+            file(RELATIVE_PATH clangdCompilationDatabase "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
+            fileWriteChanges("${CMAKE_SOURCE_DIR}/.clangd"
+                "CompileFlags:\n  CompilationDatabase: \"${clangdCompilationDatabase}\"\n")
+            set(CMAKE_EXPORT_COMPILE_COMMANDS ON PARENT_SCOPE)
+        endif()
     endif()
 
     cmake_policy(SET CMP0069 NEW)
@@ -1698,6 +1704,25 @@ function(copy_release_binary targetName toPath)
     )
     set_target_properties(${targetName} PROPERTIES copy_release_binary TRUE)
 endfunction(copy_release_binary)
+
+
+# @param path     Target file path.
+# @param content  Content generated during the configure.
+# @note           Writes the file only when it does not exist or when the hash
+#                 of the generated content differs from the cached hash
+function(fileWriteChanges path content)
+    string(SHA256 contentHash "${content}")
+    string(MD5 pathMd5 "${path}")
+    string(SUBSTRING "${pathMd5}" 0 8 pathHash)
+    string(MAKE_C_IDENTIFIER "${path}" pathId)
+    set(hashVar "fileWriteChanges_${pathId}_${pathHash}")
+    if(EXISTS "${path}" AND "${${hashVar}}" STREQUAL "${contentHash}")
+        return()
+    endif()
+    file(WRITE "${path}" "${content}")
+    set(${hashVar} "${contentHash}" CACHE INTERNAL "")
+    message("Write ${path}")
+endfunction(fileWriteChanges)
 
 
 #  ███████ ███    ██ ████████ ██████  ██    ██     ██████   ██████  ██ ███    ██ ████████ ███████
