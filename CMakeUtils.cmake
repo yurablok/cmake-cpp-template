@@ -2,6 +2,7 @@
 # https://github.com/yurablok/cmake-cpp-template
 #
 # History:
+# v0.19.2   2026-Dec-03    Fixed `add_metainfo` (`CMAKE_MATCH__` & `MODULE_LIBRARY`).
 # v0.19.1   2026-Nov-26    Added `fileWriteChanges`.
 #                          Fixed `.clangd` compilation database path.
 # v0.19     2026-Sep-20    Added `sanitize` support (GCC, Clang, MSVC; but no ClangCL yet).
@@ -29,7 +30,7 @@
 # v0.2      2022-Dec-24    Added support for Windows ARM64.
 # v0.1      2022-Oct-18    First release.
 if("${RUN}" STREQUAL "")
-    message("----- CMakeUtils v0.19.1 -----")
+    message("----- CMakeUtils v0.19.2 -----")
 endif()
 
 # Include this file before the main `project(...)`
@@ -557,27 +558,32 @@ function(add_metainfo targetName)
     endif()
 
     string(REGEX MATCH "([0-9]+)\\.?([0-9]+)?\\.?([0-9]+)?\\.?([0-9]+)?-?([-0-9a-zA-Z]+)?" result ${arg_VERSION})
-    if("${CMAKE_MATCH_1}" STREQUAL "")
-        set(CMAKE_MATCH_1 "0")
+    set(vMajor "${CMAKE_MATCH_1}")
+    set(vMinor "${CMAKE_MATCH_2}")
+    set(vPatch "${CMAKE_MATCH_3}")
+    set(vBuild "${CMAKE_MATCH_4}")
+    set(vQualifier "${CMAKE_MATCH_5}")
+    if("${vMajor}" STREQUAL "")
+        set(vMajor "0")
     endif()
-    if("${CMAKE_MATCH_2}" STREQUAL "")
-        set(CMAKE_MATCH_2 "0")
+    if("${vMinor}" STREQUAL "")
+        set(vMinor "0")
     endif()
-    if("${CMAKE_MATCH_3}" STREQUAL "")
-        set(CMAKE_MATCH_3 "0")
+    if("${vPatch}" STREQUAL "")
+        set(vPatch "0")
     endif()
-    if("${CMAKE_MATCH_4}" STREQUAL "")
-        set(CMAKE_MATCH_4 "0")
+    if("${vBuild}" STREQUAL "")
+        set(vBuild "0")
     endif()
 
     get_target_property(targetType ${targetName} TYPE)
     if("${targetType}" STREQUAL "EXECUTABLE")
-    elseif("${targetType}" STREQUAL "SHARED_LIBRARY")
+    elseif("${targetType}" MATCHES "SHARED_LIBRARY|MODULE_LIBRARY")
         if(NOT "${arg_ICON}" STREQUAL "")
             message(FATAL_ERROR "add_metainfo: ${targetName} is a library and can't has an icon")
         endif()
     else()
-        message(FATAL_ERROR "add_metainfo: ${targetName} must be EXECUTABLE or SHARED_LIBRARY")
+        message(FATAL_ERROR "add_metainfo: ${targetName} must be EXECUTABLE or SHARED_LIBRARY or MODULE_LIBRARY")
     endif()
 
     get_target_property(targetSources ${targetName} SOURCES)
@@ -675,19 +681,19 @@ const char* ${targetName}_Version() {
     return \"${arg_VERSION}\";
 }
 uint16_t ${targetName}_VersionMajor() {
-    return ${CMAKE_MATCH_1};
+    return ${vMajor};
 }
 uint16_t ${targetName}_VersionMinor() {
-    return ${CMAKE_MATCH_2};
+    return ${vMinor};
 }
 uint16_t ${targetName}_VersionPatch() {
-    return ${CMAKE_MATCH_3};
+    return ${vPatch};
 }
 uint16_t ${targetName}_VersionBuild() {
-    return ${CMAKE_MATCH_4};
+    return ${vBuild};
 }
 const char* ${targetName}_VersionQualifier() {
-    return \"${CMAKE_MATCH_5}\";
+    return \"${vQualifier}\";
 }
 ")
     set(hPath "${CMAKE_CURRENT_BINARY_DIR}/${targetName}.metainfo.h")
@@ -715,25 +721,25 @@ uint16_t ${targetName}_VersionBuild();
 const char* ${targetName}_VersionQualifier();
 ")
 
-    if(${CMAKE_MATCH_1} LESS_EQUAL 0xFF AND ${CMAKE_MATCH_2} LESS_EQUAL 0xFF
-            AND ${CMAKE_MATCH_3} LESS_EQUAL 0xFF AND ${CMAKE_MATCH_4} LESS_EQUAL 0xFF)
+    if(${vMajor} LESS_EQUAL 0xFF AND ${vMinor} LESS_EQUAL 0xFF
+            AND ${vPatch} LESS_EQUAL 0xFF AND ${vBuild} LESS_EQUAL 0xFF)
         set(h
 "${h}uint32_t ${targetName}_VersionU32();
 ")
         set(c
 "${c}uint32_t ${targetName}_VersionU32() {
-    return (UINT32_C(${CMAKE_MATCH_1}) << 24) | (UINT32_C(${CMAKE_MATCH_2}) << 16) | (UINT32_C(${CMAKE_MATCH_3}) << 8) | (UINT32_C(${CMAKE_MATCH_4}));
+    return (UINT32_C(${vMajor}) << 24) | (UINT32_C(${vMinor}) << 16) | (UINT32_C(${vPatch}) << 8) | (UINT32_C(${vBuild}));
 }
 ")
     endif()
-    if(${CMAKE_MATCH_1} LESS_EQUAL 0xFFFF AND ${CMAKE_MATCH_2} LESS_EQUAL 0xFFFF
-            AND ${CMAKE_MATCH_3} LESS_EQUAL 0xFFFF AND ${CMAKE_MATCH_4} LESS_EQUAL 0xFFFF)
+    if(${vMajor} LESS_EQUAL 0xFFFF AND ${vMinor} LESS_EQUAL 0xFFFF
+            AND ${vPatch} LESS_EQUAL 0xFFFF AND ${vBuild} LESS_EQUAL 0xFFFF)
         set(h
 "${h}uint64_t ${targetName}_VersionU64();
 ")
         set(c
 "${c}uint64_t ${targetName}_VersionU64() {
-    return (UINT64_C(${CMAKE_MATCH_1}) << 48) | (UINT64_C(${CMAKE_MATCH_2}) << 32) | (UINT64_C(${CMAKE_MATCH_3}) << 16) | (UINT64_C(${CMAKE_MATCH_4}));
+    return (UINT64_C(${vMajor}) << 48) | (UINT64_C(${vMinor}) << 32) | (UINT64_C(${vPatch}) << 16) | (UINT64_C(${vBuild}));
 }
 ")
     endif()
@@ -770,7 +776,7 @@ const char* ${targetName}_VersionQualifier();
 "#include <windows.h>
 ${icon}
 VS_VERSION_INFO VERSIONINFO
-    FILEVERSION ${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},${CMAKE_MATCH_4}
+    FILEVERSION ${vMajor},${vMinor},${vPatch},${vBuild}
     FILEFLAGSMASK 0xFFL
 # ifdef NDEBUG
     FILEFLAGS 0
@@ -1275,8 +1281,8 @@ function(dump_syms_and_strip targetName) # toPath
     endforeach()
 
     get_target_property(targetType ${targetName} TYPE)
-    if(NOT "${targetType}" MATCHES "(EXECUTABLE|SHARED_LIBRARY)")
-        message(FATAL_ERROR "dump_syms_and_strip: \"${targetName}\" must be EXECUTABLE or SHARED_LIBRARY")
+    if(NOT "${targetType}" MATCHES "(EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY)")
+        message(FATAL_ERROR "dump_syms_and_strip: \"${targetName}\" must be EXECUTABLE or SHARED_LIBRARY or MODULE_LIBRARY")
     endif()
     get_target_property(wasTheCopyBefore ${targetName} copy_release_binary)
     if(wasTheCopyBefore)
