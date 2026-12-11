@@ -1,12 +1,11 @@
 cmake_minimum_required(VERSION 3.12)
 include("CMakeUtils.cmake")
 
-project(application)
-
 init_project(
-    "${PROJECT_NAME} --test-arg"
+    "application --test-arg"
     "tests"
 )
+project(application)
 
 #NOTE: Specify the C++ standard only in main CMakeLists before subdirectories
 set(CMAKE_CXX_STANDARD 20)

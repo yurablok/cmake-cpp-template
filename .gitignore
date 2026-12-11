@@ -4,5 +4,7 @@
 /.vscode/ipch
 /.clangd
 .DS_Store
+__pycache__
+.~lock.*
 
 /application/resources/*.qm
