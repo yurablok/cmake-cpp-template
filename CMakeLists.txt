@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.12)
+#include("tests/CMakeLinter.cmake")
+include("${CMAKE_SOURCE_DIR}/tests/CMakeLinter.cmake")
 include("CMakeUtils.cmake")
 
 project(application)
